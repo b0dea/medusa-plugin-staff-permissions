@@ -124,6 +124,7 @@ export default async function verifyStaffAccessHttp({ container }: ExecArgs) {
   await request(`/admin/users/${ownerId}`, ownerToken, 403, "POST", { first_name: "Forbidden" })
   await request(`/admin/users/${ownerId}`, ownerToken, 403, "DELETE")
   await request(`/ADMIN/USERS/${ownerId}`, ownerToken, 403, "DELETE")
+  await request(`/admin/users/${ownerId}/reset-password`, adminToken, 403, "POST", {})
   await request(`/admin/staff-access/${ownerId}`, adminToken, 403, "POST", settings)
   await request("/admin/invites/accept?token=invalid-fixture-token", undefined, 401, "POST", { first_name: "Synthetic", last_name: "Invite" })
   logger.info("STAFF HTTP PROOF: uppercase owner ID survives native edits/deletion; invite accept reaches native authentication")
