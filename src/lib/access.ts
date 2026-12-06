@@ -4,6 +4,7 @@ import { STAFF_ACCESS_MODULE } from "../modules/staff-access"
 import type StaffAccessModuleService from "../modules/staff-access/service"
 import type { StaffAccessSnapshot } from "../modules/staff-access/types"
 import { decodeStaffPermissions } from "../modules/staff-access/types"
+import { DEVELOPER_PERMISSION } from "./policy"
 
 export type EffectiveStaffAccess = StaffAccessSnapshot & { owner: boolean }
 
@@ -25,7 +26,7 @@ export async function getStaffAccess(
   }
   const service = container.resolve<StaffAccessModuleService>(STAFF_ACCESS_MODULE)
   if (service.isOwner(userId)) {
-    return { user_id: userId, owner: true, administrator: true, disabled: false, permissions: [], version: 0 }
+    return { user_id: userId, owner: true, administrator: true, disabled: false, permissions: [DEVELOPER_PERMISSION], version: 0 }
   }
   const [access] = await service.listStaffAccesses({ user_id: userId }, { take: 1 })
   return {

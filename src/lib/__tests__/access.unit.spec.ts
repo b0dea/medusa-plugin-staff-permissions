@@ -56,7 +56,7 @@ describe("effective staff access", () => {
     isOwner.mockImplementation((userId: string) => userId === "user_staff")
     listStaffAccesses.mockResolvedValue([{ administrator: false, disabled: true, permissions: { grants: [] }, version: 9 }])
     await expect(getStaffAccess(container, "user_staff")).resolves.toMatchObject({
-      owner: true, administrator: true, disabled: false, version: 0,
+      owner: true, administrator: true, disabled: false, version: 0, permissions: ["developer.manage"],
     })
     expect(listStaffAccesses).not.toHaveBeenCalled()
     expect(isOwner).toHaveBeenCalledWith("user_staff")

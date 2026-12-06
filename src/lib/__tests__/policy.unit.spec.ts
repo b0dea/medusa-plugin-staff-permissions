@@ -512,23 +512,41 @@ describe("enforceStaffAccess", () => {
     expect(ctx.json).toHaveBeenCalledWith({ stores, count: 1, offset: 0, limit: 1 })
   })
 
-  it("keeps workflows-executions owner-only even for administrators", async () => {
-    const staff = gate({
-      originalUrl: "/admin/workflows-executions",
-      auth_context: userAuth,
-    })
-    await expectForbidden(staff)
-    const administrator = gate({
-      originalUrl: "/admin/workflows-executions",
+  it("lets only API and agent access holders use API keys, workflow executions and host-mapped routes", async () => {
+    for (const [originalUrl, method] of [
+      ["/admin/workflows-executions", "GET"],
+      ["/admin/api-keys", "POST"],
+      ["/admin/api-keys/apk_1/revoke", "POST"],
+    ]) {
+      await expectForbidden(gate({ originalUrl, method, auth_context: userAuth }))
+      await expectForbidden(gate({
+        originalUrl,
+        method,
+        auth_context: { actor_type: "user", actor_id: "user_admin" },
+        access: { user_id: "user_admin", owner: false, administrator: true, permissions: [] },
+      }))
+      await expectNext(gate({
+        originalUrl,
+        method,
+        auth_context: userAuth,
+        access: { permissions: ["developer.manage"] },
+      }))
+    }
+    const hostMapped = gate({
+      originalUrl: "/admin/agent-access/principals",
       auth_context: { actor_type: "user", actor_id: "user_admin" },
       access: { user_id: "user_admin", owner: false, administrator: true, permissions: [] },
     })
-    await expectForbidden(administrator)
+    jest.mocked(hostMapped.getPolicy).mockReturnValue(createPolicy({
+      ...resolved,
+      routes: { "/admin/agent-access/principals": { GET: "developer.manage" } },
+    }))
+    await expectForbidden(hostMapped)
     const owner = gate({
       originalUrl: "/admin/workflows-executions/synthetic/run",
       method: "POST",
       auth_context: { actor_type: "user", actor_id: "user_owner" },
-      access: { user_id: "user_owner", owner: true, administrator: true, permissions: [] },
+      access: { user_id: "user_owner", owner: true, administrator: true, permissions: ["developer.manage"] },
     })
     await expectNext(owner)
   })

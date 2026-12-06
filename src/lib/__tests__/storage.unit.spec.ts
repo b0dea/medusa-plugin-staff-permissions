@@ -43,6 +43,18 @@ describe("transactional staff access updates", () => {
     expect(createStaffAccessAudits).not.toHaveBeenCalled()
   })
 
+  it("lets only an owner or a holder give or remove API and agent access, administrators included", async () => {
+    const grant = { ...input, administrator: true, permissions: ["developer.manage"] }
+    await expect(service.saveStaffAccess(grant)).rejects.toThrow("Only someone with API and agent access")
+    listStaffAccesses.mockImplementation(async (filter) => filter.user_id === "user_admin"
+      ? [{ user_id: "user_admin", administrator: true, disabled: false, permissions: { grants: ["developer.manage"] } }]
+      : [{ user_id: "user_staff", administrator: true, disabled: false, permissions: { grants: ["developer.manage"] }, version: 0 }])
+    await expect(service.saveStaffAccess({ ...grant, permissions: [] })).resolves.toMatchObject({ permissions: [] })
+    listStaffAccesses.mockImplementation(async () => [])
+    await expect(service.saveStaffAccess({ ...grant, actor_id: "user_owner" })).resolves.toMatchObject({ permissions: ["developer.manage"] })
+    expect(createStaffAccessAudits).toHaveBeenCalledTimes(2)
+  })
+
   it("rejects stale versions without overwriting or auditing", async () => {
     listStaffAccesses.mockImplementation(async (filter) => filter.user_id === "user_admin"
       ? [{ administrator: true, disabled: false }]
