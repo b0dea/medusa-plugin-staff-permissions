@@ -1,11 +1,11 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { assertStaffAdministrator, getStaffAccess } from "../../../../lib/access"
+import { assertStaffAdministrator, getSavedStaffAccess } from "../../../../lib/access"
 import { updateStaffAccessWorkflow } from "../../../../workflows/update-staff-access"
 import type { UpdateStaffAccessBody } from "../validators"
 
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   await assertStaffAdministrator(req.scope, req.auth_context.actor_id)
-  res.json({ access: await getStaffAccess(req.scope, req.params.id) })
+  res.json({ access: await getSavedStaffAccess(req.scope, req.params.id) })
 }
 
 export async function POST(req: AuthenticatedMedusaRequest<UpdateStaffAccessBody>, res: MedusaResponse) {

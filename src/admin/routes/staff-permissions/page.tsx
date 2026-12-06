@@ -6,6 +6,9 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { sdk } from "../../lib/sdk"
 
+// Administrator implies every area except this one (src/lib/policy.ts).
+const DEVELOPER_PERMISSION = "developer.manage"
+
 type Access = {
   user_id: string
   owner: boolean
@@ -86,9 +89,9 @@ function PermissionGroups({ catalogue, access, onChange, disabled = false }: {
         <Checkbox
           id={`permission-${permission.id}`}
           aria-label={`${group.label}: ${permission.label}`}
-          checked={access.administrator || access.owner || access.permissions.includes(permission.id) ||
+          checked={(access.administrator && permission.id !== DEVELOPER_PERMISSION) || access.owner || access.permissions.includes(permission.id) ||
             (permission.id === `${group.id}.read` && access.permissions.includes(`${group.id}.manage`))}
-          disabled={disabled || !onChange || access.administrator || access.disabled ||
+          disabled={disabled || !onChange || (access.administrator && permission.id !== DEVELOPER_PERMISSION) || access.disabled ||
             (permission.id === `${group.id}.read` && access.permissions.includes(`${group.id}.manage`))}
           onCheckedChange={(checked) => {
             const permissions = new Set(access.permissions)
@@ -187,7 +190,7 @@ function AccessEditor({ user, catalogue, onClose }: {
               onCheckedChange={(checked) => setDraft({ ...draft, administrator: checked === true })} />
             <Label htmlFor="staff-administrator">Full administrator</Label>
           </div>
-          <Text size="small" className="text-ui-fg-subtle">Grants every permission, including managing staff, security settings and future features. Only assign to trusted administrators.</Text>
+          <Text size="small" className="text-ui-fg-subtle">Grants every permission except API and agent access, including managing staff, security settings and future features. Only assign to trusted administrators.</Text>
         </div>
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">

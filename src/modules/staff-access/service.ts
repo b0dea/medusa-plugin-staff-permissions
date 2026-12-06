@@ -8,7 +8,7 @@ import {
 } from "@medusajs/framework/utils"
 import StaffAccess from "./models/staff-access"
 import StaffAccessAudit from "./models/staff-access-audit"
-import { createPolicy, type StaffPolicy } from "../../lib/policy"
+import { createPolicy, DEVELOPER_PERMISSION, type StaffPolicy } from "../../lib/policy"
 import { resolveOptions } from "./options"
 import type { ResolvedStaffPermissionsOptions, StaffPermissionsOptions } from "./options"
 import type { StaffAccessSnapshot, UpdateStaffAccessInput } from "./types"
@@ -59,15 +59,13 @@ class StaffAccessModuleService extends MedusaService({ StaffAccess, StaffAccessA
       throw new MedusaError(MedusaError.Types.FORBIDDEN, "You cannot change your own access or a recovery owner's access.")
     }
 
-    if (!this.isOwner(input.actor_id)) {
-      const [actor] = await this.listStaffAccesses(
-        { user_id: input.actor_id },
-        { take: 1 },
-        sharedContext,
-      )
-      if (!actor?.administrator || actor.disabled) {
-        throw new MedusaError(MedusaError.Types.FORBIDDEN, "Administrator access is required.")
-      }
+    const [actor] = this.isOwner(input.actor_id) ? [] : await this.listStaffAccesses(
+      { user_id: input.actor_id },
+      { take: 1 },
+      sharedContext,
+    )
+    if (!this.isOwner(input.actor_id) && (!actor?.administrator || actor.disabled)) {
+      throw new MedusaError(MedusaError.Types.FORBIDDEN, "Administrator access is required.")
     }
 
     const [previous] = await this.listStaffAccesses(
@@ -75,6 +73,12 @@ class StaffAccessModuleService extends MedusaService({ StaffAccess, StaffAccessA
       { take: 1 },
       sharedContext,
     )
+    const developerChanged = decodeStaffPermissions(previous?.permissions).includes(DEVELOPER_PERMISSION) !==
+      input.permissions.includes(DEVELOPER_PERMISSION)
+    if (developerChanged && !this.isOwner(input.actor_id) &&
+      !decodeStaffPermissions(actor?.permissions).includes(DEVELOPER_PERMISSION)) {
+      throw new MedusaError(MedusaError.Types.FORBIDDEN, "Only someone with API and agent access can give or remove it.")
+    }
     if ((previous?.version ?? 0) !== input.expected_version) {
       throw new MedusaError(MedusaError.Types.CONFLICT, "Staff access changed. Reload before saving again.")
     }

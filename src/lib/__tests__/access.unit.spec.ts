@@ -1,7 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { STAFF_ACCESS_MODULE } from "../../modules/staff-access"
-import { assertStaffAdministrator, getStaffAccess } from "../access"
+import { assertStaffAdministrator, getSavedStaffAccess, getStaffAccess } from "../access"
 import { isStaffOwner } from "../owners"
 
 describe("effective staff access", () => {
@@ -45,6 +45,14 @@ describe("effective staff access", () => {
     })
   })
 
+  it("shows the editor a disabled account's saved grants so reactivating it keeps them", async () => {
+    listStaffAccesses.mockResolvedValue([{ administrator: true, disabled: true, permissions: { grants: ["developer.manage"] }, version: 4 }])
+    await expect(getStaffAccess(container, "user_staff")).resolves.toMatchObject({ administrator: false, permissions: [] })
+    await expect(getSavedStaffAccess(container, "user_staff")).resolves.toMatchObject({
+      disabled: true, administrator: true, permissions: ["developer.manage"], version: 4,
+    })
+  })
+
   it("requires a recovery owner to still be an existing Medusa user", async () => {
     isOwner.mockReturnValue(true)
     graph.mockResolvedValue({ data: [] })
@@ -56,7 +64,7 @@ describe("effective staff access", () => {
     isOwner.mockImplementation((userId: string) => userId === "user_staff")
     listStaffAccesses.mockResolvedValue([{ administrator: false, disabled: true, permissions: { grants: [] }, version: 9 }])
     await expect(getStaffAccess(container, "user_staff")).resolves.toMatchObject({
-      owner: true, administrator: true, disabled: false, version: 0,
+      owner: true, administrator: true, disabled: false, version: 0, permissions: ["developer.manage"],
     })
     expect(listStaffAccesses).not.toHaveBeenCalled()
     expect(isOwner).toHaveBeenCalledWith("user_staff")

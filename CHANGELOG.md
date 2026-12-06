@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-lola.3
 
+- Add an **API and agent access** permission (`developer.manage`) for API keys, workflow executions and any host route mapped to it. Administrator does not imply it; owners always hold it; only an owner or a holder can give or remove it. It lets holders see `/admin/workflows-executions*`; running a workflow or forcing a step (`/run`, `/steps/success`, `/steps/failure`) stays owner-only, because it takes any input, including another actor's id.
+- The staff editor reads a disabled account's saved grants, so reactivating it no longer wipes them.
 - Protect an owner from writes to every route under `/admin/users/:id`, not only the user route itself. Medusa 2.20 added `POST /admin/users/:id/reset-password`, which returns a reset token, so an administrator could take over an owner's account.
 - Add an opt-in application policy hook for natively authenticated Admin secret API keys. The default remains deny-all.
 

@@ -10,6 +10,7 @@ const groups = [
   ["content", "Content and media", "Pages, blogs, navigation, images and redirects. Manage includes publishing and deletion."],
   ["marketing", "Promotions", "Discounts, campaigns and merchandising offers. Manage includes bulk changes and deletion."],
   ["reports", "Reports", "Sales reports, costs, exports and personal saved definitions. Manage also creates, updates and deletes team report definitions, changes report configuration and imports costs."],
+  ["developer", "API and agent access", "Secret and publishable API keys, machine access and workflow executions. Administrators need it ticked like anyone else; owners always have it. Only someone who has it can give or remove it."],
 ] as const
 
 export const PERMISSION_CATALOGUE = groups.map(([id, label, description]) => ({
@@ -17,7 +18,7 @@ export const PERMISSION_CATALOGUE = groups.map(([id, label, description]) => ({
   permissions: [
     { id: `${id}.read`, label: "View" },
     { id: `${id}.manage`, label: "Manage" },
-  ].filter((permission) => id !== "fulfillment" || permission.id.endsWith(".manage")),
+  ].filter((permission) => !["fulfillment", "developer"].includes(id) || permission.id.endsWith(".manage")),
 }))
 export const PERMISSION_IDS: string[] = PERMISSION_CATALOGUE.flatMap((group) => group.permissions.map((permission) => permission.id))
 
@@ -25,7 +26,7 @@ export type StaffPolicyAccess = { administrator: boolean; permissions: string[];
 
 export function hasStaffPermission(access: StaffPolicyAccess, permission: string): boolean {
   if (access.disabled) return false
-  return access.administrator || access.permissions.includes(permission) ||
+  return (access.administrator && permission !== DEVELOPER_PERMISSION) || access.permissions.includes(permission) ||
     (permission.endsWith(".read") && access.permissions.includes(permission.replace(/\.read$/, ".manage")))
 }
 
@@ -116,3 +117,10 @@ export function createPolicy(resolved: {
     },
   }
 }
+
+/**
+ * Credentials and workflow internals are not implied by Administrator: the person needs this
+ * permission ticked (owners always hold it). Hosts map their own routes to it in `routes`.
+ */
+export const DEVELOPER_PERMISSION = "developer.manage"
+export const DEVELOPER_ROUTE_PREFIXES = ["/admin/api-keys", "/admin/workflows-executions"]

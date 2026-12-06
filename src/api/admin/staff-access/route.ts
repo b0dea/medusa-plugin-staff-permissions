@@ -1,6 +1,6 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { assertStaffAdministrator, getStaffAccess } from "../../../lib/access"
+import { assertStaffAdministrator, getSavedStaffAccess } from "../../../lib/access"
 import type { ListStaffAccessQuery } from "./validators"
 
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
@@ -15,7 +15,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   })
   const users = await Promise.all(data.map(async (user) => ({
     ...user,
-    access: await getStaffAccess(req.scope, user.id),
+    access: await getSavedStaffAccess(req.scope, user.id),
   })))
   res.json({ users, count: metadata?.count ?? users.length, offset, limit })
 }

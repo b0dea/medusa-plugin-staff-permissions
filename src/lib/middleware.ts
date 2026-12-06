@@ -3,7 +3,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { STAFF_ACCESS_MODULE } from "../modules/staff-access"
 import type StaffAccessModuleService from "../modules/staff-access/service"
 import { getStaffAccess } from "./access"
-import { hasStaffPermission, normalizeAdminPath } from "./policy"
+import { DEVELOPER_PERMISSION, DEVELOPER_ROUTE_PREFIXES, hasStaffPermission, normalizeAdminPath } from "./policy"
 
 export type AdminApiKeyPolicyService = {
   authorizeAdminRequest(req: MedusaRequest, res: MedusaResponse): Promise<unknown> | unknown
@@ -43,7 +43,13 @@ export async function enforceStaffAccess(req: MedusaRequest, res: MedusaResponse
   // returns a working reset token for the user it names.
   const userRoute = req.originalUrl.split("?")[0].match(/^\/admin\/users\/([^/]+)(?:\/.*)?$/i)
   if (userRoute && !["GET", "HEAD"].includes(req.method) && service.isOwner(userRoute[1])) return deny()
-  if (path.startsWith("/admin/workflows-executions") && !access.owner) return deny()
+  // Running a workflow by name takes any input, including another actor's id, so it stays an owner's.
+  if (/^\/admin\/workflows-executions\/[^/]+\/(run|steps\/success|steps\/failure)$/.test(path) && !access.owner) {
+    return deny()
+  }
+  const developerRoute = DEVELOPER_ROUTE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) ||
+    service.getPolicy().requiredStaffPermission(path, req.method) === DEVELOPER_PERMISSION
+  if (developerRoute) return hasStaffPermission(access, DEVELOPER_PERMISSION) ? next() : deny(DEVELOPER_PERMISSION)
   if (access.administrator) return next()
   if (path === "/admin/stores" && ["GET", "HEAD"].includes(req.method)) {
     const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)

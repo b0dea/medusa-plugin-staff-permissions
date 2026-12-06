@@ -1,6 +1,6 @@
 # @hollowpoint-io/medusa-plugin-staff-permissions
 
-Server-enforced staff permissions for Medusa v2 — eight business areas, View/Manage grants, immutable recovery owners, atomic audit trail, fail-closed route inventory.
+Server-enforced staff permissions for Medusa v2 — eight business areas plus API and agent access, View/Manage grants, immutable recovery owners, atomic audit trail, fail-closed route inventory.
 
 ## Install
 
@@ -76,9 +76,9 @@ Saving records an audit entry in the same database transaction. Conflicting edit
 
 Permission ids are `<group>.read` and `<group>.manage`. Fulfilment exposes `fulfillment.manage` only.
 
-**Administrator** grants full Admin access, including staff management and unmapped routes. It is not a recovery owner.
+**Administrator** grants full Admin access, including staff management and unmapped routes, except API and agent access. It is not a recovery owner.
 
-**Owner** is a recovery identity from configuration (`options.owner_user_ids` / `STAFF_OWNER_USER_IDS`), not a grant you can tick in Admin. Owners must exist in the User module. They can manage staff and run `/admin/workflows-executions*`. Nobody — including other administrators and owners — may edit or delete an owner's user record.
+**Owner** is a recovery identity from configuration (`options.owner_user_ids` / `STAFF_OWNER_USER_IDS`), not a grant you can tick in Admin. Owners must exist in the User module. They can manage staff and always hold API and agent access. Nobody — including other administrators and owners — may edit or delete an owner's user record.
 
 ## How enforcement works
 
@@ -99,7 +99,7 @@ Bootstrap allowances (always):
 - `GET /admin/users/me`, `GET /admin/plugins`, `GET /admin/staff-access/me` without `?fields=`
 - `GET /admin/stores` is answered by the middleware for non-administrators with a fixed projection (`id`, `name`, `supported_currencies.*`, `default_sales_channel_id`, `default_region_id`, `default_location_id`) and no store metadata
 
-Other specials: `"upload"` requires `catalog.manage` or `content.manage`; `"reference"` requires any `*.read` / `*.manage` grant; `fulfillment.*` additionally requires `orders.read`; `/admin/workflows-executions*` requires an owner (not merely administrator); non-GET on `/admin/users/:id` where `:id` is an owner is denied to everyone.
+Other specials: `"upload"` requires `catalog.manage` or `content.manage`; `"reference"` requires any `*.read` / `*.manage` grant; `fulfillment.*` additionally requires `orders.read`; `/admin/api-keys*`, reading `/admin/workflows-executions*` and any host route mapped to `"developer.manage"` require the **API and agent access** permission, which Administrator does not imply (owners always hold it, and only an owner or a holder can give or remove it); running a workflow or forcing a step under `/admin/workflows-executions` stays owner-only; non-GET on `/admin/users/:id` where `:id` is an owner is denied to everyone.
 
 ## Extending the inventory
 
