@@ -56,6 +56,7 @@ function gate(input: {
   stores?: unknown[]
   apiKeyPolicyService?: string
   authorizeAdminRequest?: jest.Mock
+  resolveApiKeyAccess?: jest.Mock
   headersSent?: boolean
 }) {
   const access: AccessStub = {
@@ -89,6 +90,9 @@ function gate(input: {
       resolve: (key: string) => {
         if (key === STAFF_ACCESS_MODULE) return { isOwner, getPolicy, getOptions }
         if (key === ContainerRegistrationKeys.QUERY) return { graph }
+        if (key === input.apiKeyPolicyService && input.resolveApiKeyAccess) {
+          return { resolveApiKeyAccess: input.resolveApiKeyAccess }
+        }
         if (key === input.apiKeyPolicyService && input.authorizeAdminRequest) {
           return { authorizeAdminRequest: input.authorizeAdminRequest }
         }
@@ -364,6 +368,34 @@ describe("enforceStaffAccess", () => {
     await expectForbidden(ctx)
     expect(getStaffAccess).not.toHaveBeenCalled()
     expect(ctx.setHeader).toHaveBeenCalledWith("Cache-Control", "no-store")
+  })
+
+  it("checks an API key with the staff access its host grants, never keys, staff or workflow runs", async () => {
+    const keyGate = (originalUrl: string, grant: unknown, method = "GET") => gate({
+      originalUrl,
+      method,
+      auth_context: { actor_type: "api-key", actor_id: "apk_1" },
+      apiKeyPolicyService: "agentAccess",
+      resolveApiKeyAccess: jest.fn().mockResolvedValue(grant),
+    })
+    const catalogue = { administrator: false, permissions: ["catalog.read"] }
+    await expectNext(keyGate("/admin/products", catalogue))
+    await expectForbidden(keyGate("/admin/orders", catalogue))
+    await expectForbidden(keyGate("/admin/products/prod_1", catalogue, "POST"))
+    await expectForbidden(keyGate("/admin/products", null))
+    const administrator = { administrator: true, permissions: ["developer.manage"] }
+    await expectNext(keyGate("/admin/orders", administrator))
+    await expectNext(keyGate("/admin/customers/cus_1", administrator, "POST"))
+    for (const [originalUrl, method] of [
+      ["/admin/api-keys", "POST"],
+      ["/admin/staff-access/user_1", "POST"],
+      ["/admin/users", "GET"],
+      ["/admin/invites", "POST"],
+      ["/admin/workflows-executions/update-staff-access/run", "POST"],
+      ["/admin/workflows-executions", "GET"],
+    ]) {
+      await expectForbidden(keyGate(originalUrl, administrator, method))
+    }
   })
 
   it("lets a configured API key policy authorize a native authenticated request", async () => {

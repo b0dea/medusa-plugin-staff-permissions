@@ -5,9 +5,20 @@ import type StaffAccessModuleService from "../modules/staff-access/service"
 import { getStaffAccess } from "./access"
 import { DEVELOPER_PERMISSION, DEVELOPER_ROUTE_PREFIXES, hasStaffPermission, normalizeAdminPath } from "./policy"
 
+/** What a host grants a natively authenticated secret API key: the same fields a staff member holds. */
+export type ApiKeyStaffAccess = { administrator: boolean; permissions: string[] }
+
 export type AdminApiKeyPolicyService = {
-  authorizeAdminRequest(req: MedusaRequest, res: MedusaResponse): Promise<unknown> | unknown
+  authorizeAdminRequest?(req: MedusaRequest, res: MedusaResponse): Promise<unknown> | unknown
+  /**
+   * Returns the key's staff access, or null to refuse (a response it already sent stands). The
+   * request is then checked exactly as a staff member's, except that a key never manages keys,
+   * staff, users or invites, never holds API and agent access and is never an owner.
+   */
+  resolveApiKeyAccess?(req: MedusaRequest, res: MedusaResponse): Promise<ApiKeyStaffAccess | null> | ApiKeyStaffAccess | null
 }
+
+const API_KEY_DENIED_PREFIXES = ["/admin/staff-access", "/admin/users", "/admin/invites"]
 
 export async function enforceStaffAccess(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
   const deny = (missingPermission?: string) => {
@@ -26,17 +37,36 @@ export async function enforceStaffAccess(req: MedusaRequest, res: MedusaResponse
     const policyServiceName = staffAccessService.getOptions().api_key_policy_service
     if (!policyServiceName) return deny()
     const policyService = req.scope.resolve<AdminApiKeyPolicyService>(policyServiceName)
-    if (await policyService.authorizeAdminRequest(req, res) !== true) {
+    if (!policyService.resolveApiKeyAccess) {
+      if (await policyService.authorizeAdminRequest?.(req, res) !== true) {
+        if (res.headersSent) return
+        return deny()
+      }
+      return next()
+    }
+    const keyAccess = await policyService.resolveApiKeyAccess(req, res)
+    if (!keyAccess) {
       if (res.headersSent) return
       return deny()
     }
-    return next()
+    if (API_KEY_DENIED_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) return deny()
+    return authorize({
+      user_id: authentication.actor_id,
+      owner: false,
+      administrator: keyAccess.administrator === true,
+      disabled: false,
+      permissions: keyAccess.permissions.filter((permission) => permission !== DEVELOPER_PERMISSION),
+      version: 0,
+    }, path)
   }
   if (path === "/admin/invites/accept" && req.method === "POST") return next()
   if (path === "/admin/feature-flags" && ["GET", "HEAD"].includes(req.method) && Object.keys(req.query).length === 0) return next()
   if (authentication?.actor_type !== "user" || !authentication.actor_id) return deny()
-  const access = await getStaffAccess(req.scope, authentication.actor_id)
   res.setHeader("Cache-Control", "no-store")
+  return authorize(await getStaffAccess(req.scope, authentication.actor_id), path)
+
+  // Body left at its upstream indentation so upstream changes to these checks still apply.
+  async function authorize(access: Awaited<ReturnType<typeof getStaffAccess>>, path: string) {
   if (access.disabled) return deny()
   const service = req.scope.resolve<StaffAccessModuleService>(STAFF_ACCESS_MODULE)
   // The user's own route and every route under it: core's `/admin/users/:id/reset-password` (2.20)
@@ -79,4 +109,5 @@ export async function enforceStaffAccess(req: MedusaRequest, res: MedusaResponse
   if (permission.startsWith("fulfillment.") && !hasStaffPermission(access, "orders.read")) return deny("orders.read")
   if (!policy.staffFieldsAllowed(req.query.fields, access, permission)) return deny()
   return next()
+  }
 }

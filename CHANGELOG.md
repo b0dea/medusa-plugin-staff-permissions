@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-lola.4
+
+- A host's API-key policy may return staff access (`resolveApiKeyAccess`): the key is then checked exactly as a staff member, except that it never reaches staff, users, invites, API keys or workflow executions. `authorizeAdminRequest` still works.
+
 ## 0.1.0-lola.3
 
 - Add an **API and agent access** permission (`developer.manage`) for API keys, workflow executions and any host route mapped to it. Administrator does not imply it; owners always hold it; only an owner or a holder can give or remove it. It lets holders see `/admin/workflows-executions*`; running a workflow or forcing a step (`/run`, `/steps/success`, `/steps/failure`) stays owner-only, because it takes any input, including another actor's id.
