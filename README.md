@@ -99,7 +99,7 @@ Bootstrap allowances (always):
 - `GET /admin/users/me`, `GET /admin/plugins`, `GET /admin/staff-access/me` without `?fields=`
 - `GET /admin/stores` is answered by the middleware for non-administrators with a fixed projection (`id`, `name`, `supported_currencies.*`, `default_sales_channel_id`, `default_region_id`, `default_location_id`) and no store metadata
 
-Other specials: `"upload"` requires `catalog.manage` or `content.manage`; `"reference"` requires any `*.read` / `*.manage` grant; `fulfillment.*` additionally requires `orders.read`; `/admin/api-keys*`, `/admin/workflows-executions*` and any host route mapped to `"developer.manage"` require the **API and agent access** permission, which Administrator does not imply (owners always hold it, and only an owner or a holder can give or remove it); non-GET on `/admin/users/:id` where `:id` is an owner is denied to everyone.
+Other specials: `"upload"` requires `catalog.manage` or `content.manage`; `"reference"` requires any `*.read` / `*.manage` grant; `fulfillment.*` additionally requires `orders.read`; `/admin/api-keys*`, reading `/admin/workflows-executions*` and any host route mapped to `"developer.manage"` require the **API and agent access** permission, which Administrator does not imply (owners always hold it, and only an owner or a holder can give or remove it); running a workflow or forcing a step under `/admin/workflows-executions` stays owner-only; non-GET on `/admin/users/:id` where `:id` is an owner is denied to everyone.
 
 ## Extending the inventory
 

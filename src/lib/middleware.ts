@@ -43,6 +43,10 @@ export async function enforceStaffAccess(req: MedusaRequest, res: MedusaResponse
   // returns a working reset token for the user it names.
   const userRoute = req.originalUrl.split("?")[0].match(/^\/admin\/users\/([^/]+)(?:\/.*)?$/i)
   if (userRoute && !["GET", "HEAD"].includes(req.method) && service.isOwner(userRoute[1])) return deny()
+  // Running a workflow by name takes any input, including another actor's id, so it stays an owner's.
+  if (/^\/admin\/workflows-executions\/[^/]+\/(run|steps\/success|steps\/failure)$/.test(path) && !access.owner) {
+    return deny()
+  }
   const developerRoute = DEVELOPER_ROUTE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) ||
     service.getPolicy().requiredStaffPermission(path, req.method) === DEVELOPER_PERMISSION
   if (developerRoute) return hasStaffPermission(access, DEVELOPER_PERMISSION) ? next() : deny(DEVELOPER_PERMISSION)

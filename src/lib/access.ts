@@ -46,3 +46,22 @@ export async function assertStaffAdministrator(container: MedusaContainer, actor
   }
   return access
 }
+
+/**
+ * What the staff editor shows and saves back: a disabled account's saved grants, not its effective
+ * (empty) access, so reactivating it keeps them.
+ */
+export async function getSavedStaffAccess(
+  container: MedusaContainer,
+  userId: string,
+): Promise<EffectiveStaffAccess> {
+  const effective = await getStaffAccess(container, userId)
+  if (effective.owner || !effective.disabled) return effective
+  const service = container.resolve<StaffAccessModuleService>(STAFF_ACCESS_MODULE)
+  const [access] = await service.listStaffAccesses({ user_id: userId }, { take: 1 })
+  return {
+    ...effective,
+    administrator: access?.administrator === true,
+    permissions: decodeStaffPermissions(access?.permissions),
+  }
+}

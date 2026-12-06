@@ -542,6 +542,18 @@ describe("enforceStaffAccess", () => {
       routes: { "/admin/agent-access/principals": { GET: "developer.manage" } },
     }))
     await expectForbidden(hostMapped)
+    for (const originalUrl of [
+      "/admin/workflows-executions/update-staff-access/run",
+      "/admin/workflows-executions/update-staff-access/steps/success",
+      "/admin/workflows-executions/update-staff-access/steps/failure",
+    ]) {
+      await expectForbidden(gate({
+        originalUrl,
+        method: "POST",
+        auth_context: { actor_type: "user", actor_id: "user_admin" },
+        access: { user_id: "user_admin", owner: false, administrator: true, permissions: ["developer.manage"] },
+      }))
+    }
     const owner = gate({
       originalUrl: "/admin/workflows-executions/synthetic/run",
       method: "POST",
