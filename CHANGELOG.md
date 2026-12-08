@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Let signed-in staff load the Profile shell without granting access to other layout data.
+
 ## 0.1.0-lola.4
 
 - A host's API-key policy may return staff access (`resolveApiKeyAccess`): the key is then checked exactly as a staff member, except that it never reaches staff, users, invites, API keys or workflow executions. `authorizeAdminRequest` still works.

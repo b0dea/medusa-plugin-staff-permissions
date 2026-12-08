@@ -631,6 +631,38 @@ describe("enforceStaffAccess", () => {
     expect(getStaffAccess).not.toHaveBeenCalled()
   })
 
+  it("allows the signed-in user's profile shell reads without business-area grants", async () => {
+    for (const { originalUrl, query = {} } of [
+      {
+        originalUrl: "/admin/layouts/configurations?limit=1&fields=id",
+        query: { limit: "1", fields: "id" },
+      },
+      { originalUrl: "/admin/layouts/topbar/configuration" },
+      { originalUrl: "/admin/layouts/settings.sidebar/configuration" },
+      { originalUrl: "/admin/layouts/profile.details/configuration" },
+    ]) {
+      await expectNext(
+        gate({ originalUrl, query, auth_context: userAuth, access: { permissions: [] } }),
+      )
+    }
+
+    await expectForbidden(
+      gate({
+        originalUrl: "/admin/layouts/configurations?limit=2&fields=id",
+        query: { limit: "2", fields: "id" },
+        auth_context: userAuth,
+        access: { permissions: [] },
+      }),
+    )
+    await expectForbidden(
+      gate({
+        originalUrl: "/admin/layouts/product.details/configuration",
+        auth_context: userAuth,
+        access: { permissions: [] },
+      }),
+    )
+  })
+
   it("does not bootstrap feature-flags when a query is present", async () => {
     await expectForbidden(gate({
       originalUrl: "/admin/feature-flags",

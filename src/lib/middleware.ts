@@ -19,6 +19,18 @@ export type AdminApiKeyPolicyService = {
 }
 
 const API_KEY_DENIED_PREFIXES = ["/admin/staff-access", "/admin/users", "/admin/invites"]
+const PROFILE_LAYOUT_READS = new Set([
+  "/admin/layouts/topbar/configuration",
+  "/admin/layouts/settings.sidebar/configuration",
+  "/admin/layouts/profile.details/configuration",
+])
+
+const isProfileShellRead = (req: MedusaRequest, path: string) => {
+  if (!["GET", "HEAD"].includes(req.method)) return false
+  if (PROFILE_LAYOUT_READS.has(path)) return Object.keys(req.query).length === 0
+  if (path !== "/admin/layouts/configurations") return false
+  return Object.keys(req.query).length === 2 && req.query.limit === "1" && req.query.fields === "id"
+}
 
 export async function enforceStaffAccess(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
   const deny = (missingPermission?: string) => {
@@ -96,6 +108,7 @@ export async function enforceStaffAccess(req: MedusaRequest, res: MedusaResponse
     if (req.query.fields !== undefined) return deny()
     return next()
   }
+  if (authentication.actor_type === "user" && isProfileShellRead(req, path)) return next()
   const policy = service.getPolicy()
   const permission = policy.requiredStaffPermission(path, req.method)
   if (!permission) return deny()
