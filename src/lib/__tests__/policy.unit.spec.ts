@@ -640,6 +640,13 @@ describe("enforceStaffAccess", () => {
       { originalUrl: "/admin/layouts/topbar/configuration" },
       { originalUrl: "/admin/layouts/settings.sidebar/configuration" },
       { originalUrl: "/admin/layouts/profile.details/configuration" },
+      { originalUrl: "/admin/modules" },
+      { originalUrl: "/admin/search-indexes" },
+      { originalUrl: "/admin/cloud/announcements" },
+      {
+        originalUrl: "/admin/notifications?limit=1&offset=0&fields=created_at",
+        query: { limit: "1", offset: "0", fields: "created_at" },
+      },
     ]) {
       await expectNext(
         gate({ originalUrl, query, auth_context: userAuth, access: { permissions: [] } }),
@@ -650,6 +657,14 @@ describe("enforceStaffAccess", () => {
       gate({
         originalUrl: "/admin/layouts/configurations?limit=2&fields=id",
         query: { limit: "2", fields: "id" },
+        auth_context: userAuth,
+        access: { permissions: [] },
+      }),
+    )
+    await expectForbidden(
+      gate({
+        originalUrl: "/admin/notifications?limit=50",
+        query: { limit: "50" },
         auth_context: userAuth,
         access: { permissions: [] },
       }),
