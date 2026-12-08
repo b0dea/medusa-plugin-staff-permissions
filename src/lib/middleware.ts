@@ -19,17 +19,29 @@ export type AdminApiKeyPolicyService = {
 }
 
 const API_KEY_DENIED_PREFIXES = ["/admin/staff-access", "/admin/users", "/admin/invites"]
-const PROFILE_LAYOUT_READS = new Set([
-  "/admin/layouts/topbar/configuration",
-  "/admin/layouts/settings.sidebar/configuration",
-  "/admin/layouts/profile.details/configuration",
+// Reads the dashboard's shell makes on every page, Profile included, each admitted only with exactly
+// the query the dashboard sends. The settings shell re-mounts whenever one of them is refused and asks
+// again, so a refused shell read leaves the page blank in a request loop. None returns business data:
+// the module and search-index lists are configuration, announcements come from Medusa, and the
+// notifications read carries one timestamp. Routes newer than the core inventory are listed here too.
+const SHELL_READS = new Map<string, Record<string, string>>([
+  ["/admin/layouts/configurations", { limit: "1", fields: "id" }],
+  ["/admin/layouts/topbar/configuration", {}],
+  ["/admin/layouts/settings.sidebar/configuration", {}],
+  ["/admin/layouts/profile.details/configuration", {}],
+  ["/admin/modules", {}],
+  ["/admin/search-indexes", {}],
+  ["/admin/cloud/announcements", {}],
+  ["/admin/notifications", { limit: "1", offset: "0", fields: "created_at" }],
 ])
 
 const isProfileShellRead = (req: MedusaRequest, path: string) => {
   if (!["GET", "HEAD"].includes(req.method)) return false
-  if (PROFILE_LAYOUT_READS.has(path)) return Object.keys(req.query).length === 0
-  if (path !== "/admin/layouts/configurations") return false
-  return Object.keys(req.query).length === 2 && req.query.limit === "1" && req.query.fields === "id"
+  const allowed = SHELL_READS.get(path)
+  if (!allowed) return false
+  const query = req.query as Record<string, unknown>
+  const keys = Object.keys(query)
+  return keys.length === Object.keys(allowed).length && keys.every((key) => query[key] === allowed[key])
 }
 
 export async function enforceStaffAccess(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
