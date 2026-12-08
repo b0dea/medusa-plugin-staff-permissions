@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-lola.5
 
 - Let signed-in staff load the Profile shell without granting access to other layout data.
 
